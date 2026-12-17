@@ -76,6 +76,7 @@ impl<'de> Deserialize<'de> for AdministrativeRecord {
                         .next_element()?
                         .ok_or_else(|| de::Error::invalid_length(1, &self))?;
                     // TODO: check for mixmatched
+                    crate::cbor::end_seq(&mut seq)?;
                     Ok(AdministrativeRecord::BundleStatusReport(sr))
                 } else {
                     let data: ByteBuffer = seq
@@ -83,6 +84,7 @@ impl<'de> Deserialize<'de> for AdministrativeRecord {
                         .ok_or_else(|| de::Error::invalid_length(1, &self))?
                         .into_vec();
 
+                    crate::cbor::end_seq(&mut seq)?;
                     Ok(AdministrativeRecord::Unknown(code, data))
                 }
             }
@@ -94,7 +96,7 @@ impl<'de> Deserialize<'de> for AdministrativeRecord {
 
 impl AdministrativeRecord {
     pub fn to_payload(&self) -> crate::canonical::CanonicalBlock {
-        let data: ByteBuffer = serde_cbor::to_vec(&self).unwrap();
+        let data: ByteBuffer = crate::cbor::to_vec(&self).unwrap();
 
         crate::canonical::new_payload_block(BlockControlFlags::empty(), data)
     }
@@ -209,6 +211,10 @@ impl<'de> Deserialize<'de> for BundleStatusItem {
                 let time: Option<DtnTime> = seq.next_element()?;
                 let status_requested = time.is_some();
                 let time = time.unwrap_or(0);
+                if status_requested {
+                    // an absent item was already answered by the end of the array
+                    crate::cbor::end_seq(&mut seq)?;
+                }
 
                 Ok(BundleStatusItem {
                     asserted,
@@ -347,6 +353,8 @@ impl<'de> Deserialize<'de> for StatusReport {
                     frag_len = seq
                         .next_element()?
                         .ok_or_else(|| de::Error::invalid_length(5, &self))?;
+                    // an absent offset was already answered by the end of the array
+                    crate::cbor::end_seq(&mut seq)?;
                 }
                 let frag_offset = frag_offset.unwrap_or(0);
 

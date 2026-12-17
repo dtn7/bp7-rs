@@ -242,6 +242,7 @@ impl<'de> Deserialize<'de> for PrimaryBlock {
                 } else {
                     CrcValue::Unknown(crc_type)
                 };
+                crate::cbor::end_seq(&mut seq)?;
                 Ok(PrimaryBlock {
                     version,
                     bundle_control_flags,
@@ -345,10 +346,10 @@ impl CrcBlock for PrimaryBlock {
 }
 impl Block for PrimaryBlock {
     fn to_cbor(&self) -> ByteBuffer {
-        serde_cbor::to_vec(&self).expect("Error exporting primary block to cbor")
+        crate::cbor::to_vec(&self).expect("Error exporting primary block to cbor")
     }
     fn write_cbor(&self, writer: &mut dyn std::io::Write) -> std::io::Result<()> {
-        serde_cbor::to_writer(writer, self).map_err(std::io::Error::other)
+        crate::cbor::to_writer(writer, self).map_err(std::io::Error::other)
     }
 }
 pub fn new_primary_block(

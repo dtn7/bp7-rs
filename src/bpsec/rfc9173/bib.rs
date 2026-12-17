@@ -3,11 +3,11 @@
 use std::fmt;
 
 use bitflags::bitflags;
+use ciborium::value::Value;
 use hmac::{Hmac, Mac};
 use serde::de::{SeqAccess, Visitor};
 use serde::ser::Serializer;
 use serde::{Deserialize, Deserializer, Serialize, de};
-use serde_cbor::Value;
 use sha2::{Sha256, Sha384, Sha512};
 
 use crate::bpsec::*;
@@ -172,25 +172,25 @@ fn ippt(
     let encode_error = "Error encoding integrity protected plaintext";
     let flags = IntegrityScopeFlags::from_bits_truncate(scope_flags);
     // the scope flags are always included, with reserved and unassigned bits set to 0
-    let mut ippt = serde_cbor::to_vec(&flags.bits()).expect(encode_error);
+    let mut ippt = crate::cbor::to_vec(&flags.bits()).expect(encode_error);
     if let IpptTarget::Block(block) = target {
         if flags.contains(IntegrityScopeFlags::INTEGRITY_PRIMARY_HEADER)
             && let Some(primary_block) = primary_block
         {
-            serde_cbor::to_writer(&mut ippt, primary_block).expect(encode_error);
+            crate::cbor::to_writer(&mut ippt, primary_block).expect(encode_error);
         }
         if flags.contains(IntegrityScopeFlags::INTEGRITY_PAYLOAD_HEADER) {
-            serde_cbor::to_writer(&mut ippt, &block.block_type).expect(encode_error);
-            serde_cbor::to_writer(&mut ippt, &block.block_number).expect(encode_error);
-            serde_cbor::to_writer(&mut ippt, &block.block_control_flags).expect(encode_error);
+            crate::cbor::to_writer(&mut ippt, &block.block_type).expect(encode_error);
+            crate::cbor::to_writer(&mut ippt, &block.block_number).expect(encode_error);
+            crate::cbor::to_writer(&mut ippt, &block.block_control_flags).expect(encode_error);
         }
     }
     if flags.contains(IntegrityScopeFlags::INTEGRITY_SECURITY_HEADER)
         && let Some((block_type, block_number, block_flags)) = security_header
     {
-        serde_cbor::to_writer(&mut ippt, &block_type).expect(encode_error);
-        serde_cbor::to_writer(&mut ippt, &block_number).expect(encode_error);
-        serde_cbor::to_writer(&mut ippt, &block_flags).expect(encode_error);
+        crate::cbor::to_writer(&mut ippt, &block_type).expect(encode_error);
+        crate::cbor::to_writer(&mut ippt, &block_number).expect(encode_error);
+        crate::cbor::to_writer(&mut ippt, &block_flags).expect(encode_error);
     }
     ippt.extend(canonical_target_contents(target));
     ippt
@@ -202,14 +202,14 @@ fn canonical_target_contents(target: IpptTarget) -> ByteBuffer {
     let encode_error = "Error encoding security target";
     let contents = match target {
         IpptTarget::PrimaryBlock(primary_block) => {
-            serde_cbor::to_vec(primary_block).expect(encode_error)
+            crate::cbor::to_vec(primary_block).expect(encode_error)
         }
         IpptTarget::Block(block) => match block.data() {
             CanonicalData::Data(data) | CanonicalData::Unknown(data) => data.clone(),
             other => other.to_cbor(),
         },
     };
-    serde_cbor::to_vec(&serde_bytes::Bytes::new(&contents)).expect(encode_error)
+    crate::cbor::to_vec(&serde_bytes::Bytes::new(&contents)).expect(encode_error)
 }
 
 impl Default for IntegrityProtectedPlaintext {

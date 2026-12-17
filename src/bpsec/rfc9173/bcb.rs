@@ -14,7 +14,7 @@ use aes_gcm::aead::consts::{U8, U9, U10, U11, U12, U13, U14, U15, U16};
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::aes::{Aes128, Aes256};
 use bitflags::bitflags;
-use serde_cbor::Value;
+use ciborium::value::Value;
 
 use crate::bpsec::*;
 use crate::bundle::{Bundle, ByteBuffer};
@@ -128,19 +128,19 @@ pub fn additional_authenticated_data(
     let encode_error = "Error encoding additional authenticated data";
     let flags = AadScopeFlags::from_bits_truncate(scope_flags);
     // the scope flags are always included, with reserved and unassigned bits set to 0
-    let mut aad = serde_cbor::to_vec(&flags.bits()).expect(encode_error);
+    let mut aad = crate::cbor::to_vec(&flags.bits()).expect(encode_error);
     if flags.contains(AadScopeFlags::AAD_PRIMARY_BLOCK) {
-        serde_cbor::to_writer(&mut aad, primary_block).expect(encode_error);
+        crate::cbor::to_writer(&mut aad, primary_block).expect(encode_error);
     }
     if flags.contains(AadScopeFlags::AAD_TARGET_HEADER) {
-        serde_cbor::to_writer(&mut aad, &target_block.block_type).expect(encode_error);
-        serde_cbor::to_writer(&mut aad, &target_block.block_number).expect(encode_error);
-        serde_cbor::to_writer(&mut aad, &target_block.block_control_flags).expect(encode_error);
+        crate::cbor::to_writer(&mut aad, &target_block.block_type).expect(encode_error);
+        crate::cbor::to_writer(&mut aad, &target_block.block_number).expect(encode_error);
+        crate::cbor::to_writer(&mut aad, &target_block.block_control_flags).expect(encode_error);
     }
     if flags.contains(AadScopeFlags::AAD_SECURITY_HEADER) {
-        serde_cbor::to_writer(&mut aad, &security_header.0).expect(encode_error);
-        serde_cbor::to_writer(&mut aad, &security_header.1).expect(encode_error);
-        serde_cbor::to_writer(&mut aad, &security_header.2).expect(encode_error);
+        crate::cbor::to_writer(&mut aad, &security_header.0).expect(encode_error);
+        crate::cbor::to_writer(&mut aad, &security_header.1).expect(encode_error);
+        crate::cbor::to_writer(&mut aad, &security_header.2).expect(encode_error);
     }
     aad
 }
@@ -161,13 +161,13 @@ fn block_type_specific_data(block: &CanonicalBlock) -> ByteBuffer {
 fn set_block_type_specific_data(block: &mut CanonicalBlock, data: ByteBuffer) {
     let decoded = match block.block_type {
         PAYLOAD_BLOCK => Some(CanonicalData::Data(data.clone())),
-        BUNDLE_AGE_BLOCK => serde_cbor::from_slice(&data)
+        BUNDLE_AGE_BLOCK => crate::cbor::from_slice(&data)
             .ok()
             .map(CanonicalData::BundleAge),
-        HOP_COUNT_BLOCK => serde_cbor::from_slice::<(u8, u8)>(&data)
+        HOP_COUNT_BLOCK => crate::cbor::from_slice::<(u8, u8)>(&data)
             .ok()
             .map(|(limit, count)| CanonicalData::HopCount(limit, count)),
-        PREVIOUS_NODE_BLOCK => serde_cbor::from_slice(&data)
+        PREVIOUS_NODE_BLOCK => crate::cbor::from_slice(&data)
             .ok()
             .map(CanonicalData::PreviousNode),
         _ => None,

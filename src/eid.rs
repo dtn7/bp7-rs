@@ -161,10 +161,14 @@ impl<'de> Deserialize<'de> for EndpointID {
                             // This is a dtn address
                             let eid = EndpointID::Dtn(eid_type, DtnAddress(name));
                             eid.validate().map_err(de::Error::custom)?;
+                            crate::cbor::end_seq(&mut seq)?;
                             Ok(eid)
                         }
                         // This is the dtn:none endpoint
-                        DtnSsp::None(0) => Ok(EndpointID::DtnNone(eid_type, 0)),
+                        DtnSsp::None(0) => {
+                            crate::cbor::end_seq(&mut seq)?;
+                            Ok(EndpointID::DtnNone(eid_type, 0))
+                        }
                         DtnSsp::None(code) => Err(de::Error::invalid_value(
                             de::Unexpected::Unsigned(code),
                             &"value for dtn:none must be 0",
@@ -181,6 +185,7 @@ impl<'de> Deserialize<'de> for EndpointID {
                     }
                     if let Ok(ipn) = ipnaddr.try_into() {
                         // Conversion can fail as validation happens within function
+                        crate::cbor::end_seq(&mut seq)?;
                         Ok(ipn)
                     } else {
                         Err(de::Error::invalid_value(
@@ -597,11 +602,11 @@ mod tests {
     #[test_case("ipn:23.42".try_into().unwrap() ; "when using ipn address")]
     #[test_case("dtn://node1/incoming".try_into().unwrap() ; "when using dtn address")]
     fn serialize_deserialize_tests(eid: EndpointID) {
-        let encoded_eid = serde_cbor::to_vec(&eid).expect("Error serializing packet as cbor.");
+        let encoded_eid = crate::cbor::to_vec(&eid).expect("Error serializing packet as cbor.");
         println!("{:02x?}", encoded_eid);
         assert_eq!(
             eid,
-            serde_cbor::from_slice(&encoded_eid).expect("Decoding packet failed")
+            crate::cbor::from_slice(&encoded_eid).expect("Decoding packet failed")
         );
     }
 
@@ -615,7 +620,7 @@ mod tests {
 
     #[test_case(&[130, 1, 108, 47, 47, 110, 111, 100, 101, 49, 47, 116, 101, 115, 116] => "dtn://node1/test"; "when decoding full dtn address")]
     fn test_ser_eid(cbor_eid: &[u8]) -> String {
-        let deserialized: EndpointID = serde_cbor::from_slice(cbor_eid).unwrap();
+        let deserialized: EndpointID = crate::cbor::from_slice(cbor_eid).unwrap();
         deserialized.to_string()
     }
 
@@ -625,7 +630,7 @@ mod tests {
     #[test_case(&[130, 1, 1] ; "when decoding dtn:none with non-zero value")]
     #[test_case(&[130, 1, 0x3b, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff] ; "when decoding dtn:none with -2^64")]
     fn test_ser_eid_invalid(cbor_eid: &[u8]) {
-        assert!(serde_cbor::from_slice::<EndpointID>(cbor_eid).is_err());
+        assert!(crate::cbor::from_slice::<EndpointID>(cbor_eid).is_err());
     }
 
     #[test_case(EndpointID::Dtn(ENDPOINT_URI_SCHEME_DTN, DtnAddress("x".into())) ; "when missing double slash")]
