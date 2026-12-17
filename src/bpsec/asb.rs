@@ -5,8 +5,7 @@
 //! cbor value, as their types are defined by each security context. Security
 //! contexts provide typed views on them, e.g., via [`SecurityContextParameters`].
 
-use serde::Deserialize;
-use serde_cbor::Value;
+use ciborium::value::Value;
 use thiserror::Error;
 
 use super::*;
@@ -50,7 +49,7 @@ pub enum BpsecError {
     #[error("unsupported security context feature: {0}")]
     Unsupported(String),
     #[error("cbor error: {0}")]
-    Cbor(#[from] serde_cbor::Error),
+    Cbor(#[from] ciborium::de::Error<std::io::Error>),
 }
 
 impl BpsecError {
@@ -144,33 +143,35 @@ impl AbstractSecurityBlock {
     pub fn to_cbor(&self) -> ByteBuffer {
         let mut buf = Vec::new();
         let encode_error = "Error encoding abstract security block";
-        serde_cbor::to_writer(&mut buf, &self.security_targets).expect(encode_error);
-        serde_cbor::to_writer(&mut buf, &self.security_context_id).expect(encode_error);
-        serde_cbor::to_writer(&mut buf, &self.security_context_flags()).expect(encode_error);
-        serde_cbor::to_writer(&mut buf, &self.security_source).expect(encode_error);
+        crate::cbor::to_writer(&mut buf, &self.security_targets).expect(encode_error);
+        crate::cbor::to_writer(&mut buf, &self.security_context_id).expect(encode_error);
+        crate::cbor::to_writer(&mut buf, &self.security_context_flags()).expect(encode_error);
+        crate::cbor::to_writer(&mut buf, &self.security_source).expect(encode_error);
         if let Some(params) = &self.security_context_parameters {
-            serde_cbor::to_writer(&mut buf, params).expect(encode_error);
+            crate::cbor::to_writer(&mut buf, params).expect(encode_error);
         }
-        serde_cbor::to_writer(&mut buf, &self.security_results).expect(encode_error);
+        crate::cbor::to_writer(&mut buf, &self.security_results).expect(encode_error);
         buf
     }
 
     /// Decode the abstract security block from its encoding as CBOR sequence (RFC 9172 3.6),
     /// as found in the block-type-specific data of a BIB or BCB.
     pub fn from_cbor(data: &[u8]) -> Result<AbstractSecurityBlock, BpsecError> {
-        let mut de = serde_cbor::Deserializer::from_slice(data);
+        let mut de = data;
 
-        let security_targets: Vec<u64> = Deserialize::deserialize(&mut de)?;
-        let security_context_id = Deserialize::deserialize(&mut de)?;
-        let security_context_flags: SecurityContextFlag = Deserialize::deserialize(&mut de)?;
-        let security_source = Deserialize::deserialize(&mut de)?;
+        let security_targets: Vec<u64> = ciborium::from_reader(&mut de)?;
+        let security_context_id = ciborium::from_reader(&mut de)?;
+        let security_context_flags: SecurityContextFlag = ciborium::from_reader(&mut de)?;
+        let security_source = ciborium::from_reader(&mut de)?;
         let security_context_parameters = if security_context_flags & SEC_CONTEXT_PRESENT != 0 {
-            Some(Deserialize::deserialize(&mut de)?)
+            Some(ciborium::from_reader(&mut de)?)
         } else {
             None
         };
-        let security_results: Vec<Vec<SecurityResult>> = Deserialize::deserialize(&mut de)?;
-        de.end()?;
+        let security_results: Vec<Vec<SecurityResult>> = ciborium::from_reader(&mut de)?;
+        if !de.is_empty() {
+            return Err(crate::cbor::DecodeError::Semantic(None, "trailing data".into()).into());
+        }
 
         // bits 1-7 of the security context flags are reserved
         if security_context_flags & !SEC_CONTEXT_PRESENT != 0 {

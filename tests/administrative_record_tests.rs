@@ -1,3 +1,5 @@
+mod common;
+
 use bp7::administrative_record::*;
 use bp7::flags::*;
 use bp7::*;
@@ -63,9 +65,9 @@ fn status_report_tests() {
     );
     assert_eq!(sr1.refbundle(), expected_refbundle);
 
-    let encoded_sr1 = serde_cbor::to_vec(&sr1).unwrap();
+    let encoded_sr1 = common::cbor::to_vec(&sr1).unwrap();
 
-    let sr1_dec: StatusReport = serde_cbor::from_slice(&encoded_sr1).unwrap();
+    let sr1_dec: StatusReport = common::cbor::from_slice(&encoded_sr1).unwrap();
 
     assert_eq!(sr1, sr1_dec);
 
@@ -77,9 +79,9 @@ fn status_report_tests() {
 
     let sr2 = dbg!(new_status_report(&bndl, DELETED_BUNDLE, LIFETIME_EXPIRED));
 
-    let encoded_sr2 = serde_cbor::to_vec(&sr2).unwrap();
+    let encoded_sr2 = common::cbor::to_vec(&sr2).unwrap();
 
-    let sr2_dec: StatusReport = serde_cbor::from_slice(&encoded_sr2).unwrap();
+    let sr2_dec: StatusReport = common::cbor::from_slice(&encoded_sr2).unwrap();
 
     assert_eq!(sr2, sr2_dec);
 
@@ -103,8 +105,8 @@ fn status_report_fragment_tests() {
     assert_eq!(sr.frag_len, 3);
     assert_eq!(sr.refbundle(), bndl.id());
 
-    let encoded_sr = serde_cbor::to_vec(&sr).unwrap();
-    let sr_dec: StatusReport = serde_cbor::from_slice(&encoded_sr).unwrap();
+    let encoded_sr = common::cbor::to_vec(&sr).unwrap();
+    let sr_dec: StatusReport = common::cbor::from_slice(&encoded_sr).unwrap();
     assert_eq!(sr, sr_dec);
 }
 
@@ -112,10 +114,10 @@ fn status_report_fragment_tests() {
 fn status_report_indefinite_length_tests() {
     // [_ true, 1234] and [_ false]
     let item: BundleStatusItem =
-        serde_cbor::from_slice(&[0x9f, 0xf5, 0x19, 0x04, 0xd2, 0xff]).unwrap();
+        common::cbor::from_slice(&[0x9f, 0xf5, 0x19, 0x04, 0xd2, 0xff]).unwrap();
     assert!(item.asserted && item.status_requested);
     assert_eq!(item.time, 1234);
-    let item: BundleStatusItem = serde_cbor::from_slice(&[0x9f, 0xf4, 0xff]).unwrap();
+    let item: BundleStatusItem = common::cbor::from_slice(&[0x9f, 0xf4, 0xff]).unwrap();
     assert!(!item.asserted && !item.status_requested);
 
     let mut bndl = new_complete_bundle(crc::CRC_NO);
@@ -127,13 +129,13 @@ fn status_report_indefinite_length_tests() {
 
     // same report as indefinite-length array
     let mut encoded = vec![0x9f];
-    encoded.extend(serde_cbor::to_vec(&sr.status_information).unwrap());
-    encoded.extend(serde_cbor::to_vec(&sr.report_reason).unwrap());
-    encoded.extend(serde_cbor::to_vec(&sr.source_node).unwrap());
-    encoded.extend(serde_cbor::to_vec(&sr.timestamp).unwrap());
-    encoded.extend(serde_cbor::to_vec(&sr.frag_offset).unwrap());
-    encoded.extend(serde_cbor::to_vec(&sr.frag_len).unwrap());
+    encoded.extend(common::cbor::to_vec(&sr.status_information).unwrap());
+    encoded.extend(common::cbor::to_vec(&sr.report_reason).unwrap());
+    encoded.extend(common::cbor::to_vec(&sr.source_node).unwrap());
+    encoded.extend(common::cbor::to_vec(&sr.timestamp).unwrap());
+    encoded.extend(common::cbor::to_vec(&sr.frag_offset).unwrap());
+    encoded.extend(common::cbor::to_vec(&sr.frag_len).unwrap());
     encoded.push(0xff);
-    let sr_dec: StatusReport = serde_cbor::from_slice(&encoded).unwrap();
+    let sr_dec: StatusReport = common::cbor::from_slice(&encoded).unwrap();
     assert_eq!(sr, sr_dec);
 }

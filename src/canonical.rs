@@ -140,7 +140,7 @@ impl Serialize for CanonicalBlock {
             }
             _ => {
                 seq.serialize_element(&serde_bytes::Bytes::new(
-                    &serde_cbor::to_vec(&self.data).unwrap(),
+                    &crate::cbor::to_vec(&self.data).unwrap(),
                 ))?;
             }
         };
@@ -185,7 +185,10 @@ impl<'de> Deserialize<'de> for ByteString {
                 serde_bytes::ByteBuf::deserialize(deserializer)?.into_vec(),
             ))
         } else {
-            deserializer.deserialize_bytes(ByteStringVisitor)
+            // not `deserialize_bytes`: ciborium reads only short strings that way
+            deserializer
+                .deserialize_byte_buf(ByteStringVisitor)
+                .map_err(|err| de::Error::custom(format!("expected a CBOR byte string: {err}")))
         }
     }
 }
@@ -234,15 +237,15 @@ impl<'de> Deserialize<'de> for CanonicalBlock {
                 } else if block_type == BUNDLE_AGE_BLOCK {
                     // an encrypted block (RFC 9172 3.9) is ciphertext, that can only be
                     // decoded after decryption, `Bundle::validate` rejects it otherwise
-                    serde_cbor::from_slice::<u64>(&raw_payload)
+                    crate::cbor::from_slice::<u64>(&raw_payload)
                         .map(CanonicalData::BundleAge)
                         .unwrap_or(CanonicalData::Unknown(raw_payload))
                 } else if block_type == HOP_COUNT_BLOCK {
-                    serde_cbor::from_slice::<(u8, u8)>(&raw_payload)
+                    crate::cbor::from_slice::<(u8, u8)>(&raw_payload)
                         .map(|hc| CanonicalData::HopCount(hc.0, hc.1))
                         .unwrap_or(CanonicalData::Unknown(raw_payload))
                 } else if block_type == PREVIOUS_NODE_BLOCK {
-                    serde_cbor::from_slice(&raw_payload)
+                    crate::cbor::from_slice(&raw_payload)
                         .map(CanonicalData::PreviousNode)
                         .unwrap_or(CanonicalData::Unknown(raw_payload))
                 } else {
@@ -275,6 +278,7 @@ impl<'de> Deserialize<'de> for CanonicalBlock {
                 } else {
                     CrcValue::Unknown(crc_type)
                 };
+                crate::cbor::end_seq(&mut seq)?;
 
                 Ok(CanonicalBlock {
                     block_type,
@@ -305,10 +309,10 @@ impl CrcBlock for CanonicalBlock {
 }
 impl Block for CanonicalBlock {
     fn to_cbor(&self) -> ByteBuffer {
-        serde_cbor::to_vec(&self).unwrap()
+        crate::cbor::to_vec(&self).unwrap()
     }
     fn write_cbor(&self, writer: &mut dyn std::io::Write) -> std::io::Result<()> {
-        serde_cbor::to_writer(writer, self).map_err(std::io::Error::other)
+        crate::cbor::to_writer(writer, self).map_err(std::io::Error::other)
     }
 }
 
@@ -501,7 +505,7 @@ pub enum CanonicalData {
 }
 impl CanonicalData {
     pub fn to_cbor(&self) -> ByteBuffer {
-        serde_cbor::to_vec(&self).expect("CanonicalData encoding error")
+        crate::cbor::to_vec(&self).expect("CanonicalData encoding error")
     }
 }
 

@@ -1,3 +1,5 @@
+mod common;
+
 use bp7::crc::CRC_16;
 use bp7::helpers::unhexify;
 use bp7::{Bundle, primary};
@@ -72,9 +74,9 @@ fn test_fragment_fields_decoding() {
         p.set_crc_type(crc_type);
         p.update_crc();
 
-        let definite = serde_cbor::to_vec(&p).unwrap();
+        let definite = common::cbor::to_vec(&p).unwrap();
         assert_eq!(
-            serde_cbor::from_slice::<PrimaryBlock>(&definite).unwrap(),
+            common::cbor::from_slice::<PrimaryBlock>(&definite).unwrap(),
             p
         );
 
@@ -83,13 +85,22 @@ fn test_fragment_fields_decoding() {
         indefinite[0] = 0x9f;
         indefinite.push(0xff);
         assert_eq!(
-            serde_cbor::from_slice::<PrimaryBlock>(&indefinite).unwrap(),
+            common::cbor::from_slice::<PrimaryBlock>(&indefinite).unwrap(),
             p
         );
 
         // fragment fields without fragment flag are rejected
         let mut no_flag = definite.clone();
         no_flag[2] = 0x00; // bundle control flags
-        assert!(serde_cbor::from_slice::<PrimaryBlock>(&no_flag).is_err());
+        assert!(common::cbor::from_slice::<PrimaryBlock>(&no_flag).is_err());
+
+        // an item beyond the last field is rejected, whatever the array encoding
+        let mut extra_definite = definite.clone();
+        extra_definite[0] += 1;
+        extra_definite.push(0x00);
+        assert!(common::cbor::from_slice::<PrimaryBlock>(&extra_definite).is_err());
+        let mut extra_indefinite = indefinite.clone();
+        extra_indefinite.insert(extra_indefinite.len() - 1, 0x00);
+        assert!(common::cbor::from_slice::<PrimaryBlock>(&extra_indefinite).is_err());
     }
 }

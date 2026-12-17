@@ -619,7 +619,7 @@ impl TryFrom<ByteBuffer> for Bundle {
     type Error = Error;
 
     fn try_from(item: ByteBuffer) -> Result<Self, Self::Error> {
-        match serde_cbor::from_slice(&item) {
+        match crate::cbor::from_slice(&item) {
             Ok(bndl) => Ok(bndl),
             Err(err) => Err(err.into()),
         }
@@ -631,7 +631,7 @@ impl TryFrom<&[u8]> for Bundle {
     type Error = Error;
 
     fn try_from(item: &[u8]) -> Result<Self, Self::Error> {
-        match serde_cbor::from_slice(item) {
+        match crate::cbor::from_slice(item) {
             Ok(bndl) => Ok(bndl),
             Err(err) => Err(err.into()),
         }

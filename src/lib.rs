@@ -41,6 +41,7 @@
 pub mod administrative_record;
 pub mod bundle;
 pub mod canonical;
+mod cbor;
 pub mod crc;
 pub mod dtntime;
 pub mod eid;

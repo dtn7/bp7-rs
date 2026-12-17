@@ -1,6 +1,12 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Refactor
+
+- Replace the unmaintained `serde_cbor` (RUSTSEC-2021-0127) with `ciborium`; `Error::CborDecodeError` and the bpsec `Value` type change accordingly
+
 ## [0.12.2] - 2026-11-12
 
 ### Bug Fixes
